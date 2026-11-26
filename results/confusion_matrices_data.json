@@ -1,0 +1,452 @@
+{
+  "Baseline_LogisticRegression_prop5_seed42": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 5,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        362,
+        38
+      ],
+      [
+        222,
+        34
+      ]
+    ]
+  },
+  "SelfTraining_prop5_seed42": {
+    "model": "SelfTraining",
+    "proportion_pct": 5,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        364,
+        36
+      ],
+      [
+        226,
+        30
+      ]
+    ]
+  },
+  "LabelSpreading_prop5_seed42": {
+    "model": "LabelSpreading",
+    "proportion_pct": 5,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        337,
+        63
+      ],
+      [
+        210,
+        46
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop5_seed101": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 5,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        359,
+        41
+      ],
+      [
+        228,
+        28
+      ]
+    ]
+  },
+  "SelfTraining_prop5_seed101": {
+    "model": "SelfTraining",
+    "proportion_pct": 5,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        344,
+        56
+      ],
+      [
+        213,
+        43
+      ]
+    ]
+  },
+  "LabelSpreading_prop5_seed101": {
+    "model": "LabelSpreading",
+    "proportion_pct": 5,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        268,
+        132
+      ],
+      [
+        159,
+        97
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop5_seed202": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 5,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        360,
+        40
+      ],
+      [
+        208,
+        48
+      ]
+    ]
+  },
+  "SelfTraining_prop5_seed202": {
+    "model": "SelfTraining",
+    "proportion_pct": 5,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        383,
+        17
+      ],
+      [
+        236,
+        20
+      ]
+    ]
+  },
+  "LabelSpreading_prop5_seed202": {
+    "model": "LabelSpreading",
+    "proportion_pct": 5,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        345,
+        55
+      ],
+      [
+        213,
+        43
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop5_seed303": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 5,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        356,
+        44
+      ],
+      [
+        234,
+        22
+      ]
+    ]
+  },
+  "SelfTraining_prop5_seed303": {
+    "model": "SelfTraining",
+    "proportion_pct": 5,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        341,
+        59
+      ],
+      [
+        224,
+        32
+      ]
+    ]
+  },
+  "LabelSpreading_prop5_seed303": {
+    "model": "LabelSpreading",
+    "proportion_pct": 5,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        325,
+        75
+      ],
+      [
+        210,
+        46
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop5_seed404": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 5,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        305,
+        95
+      ],
+      [
+        198,
+        58
+      ]
+    ]
+  },
+  "SelfTraining_prop5_seed404": {
+    "model": "SelfTraining",
+    "proportion_pct": 5,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        291,
+        109
+      ],
+      [
+        193,
+        63
+      ]
+    ]
+  },
+  "LabelSpreading_prop5_seed404": {
+    "model": "LabelSpreading",
+    "proportion_pct": 5,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        300,
+        100
+      ],
+      [
+        204,
+        52
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop40_seed42": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 40,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        391,
+        9
+      ],
+      [
+        246,
+        10
+      ]
+    ]
+  },
+  "SelfTraining_prop40_seed42": {
+    "model": "SelfTraining",
+    "proportion_pct": 40,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        358,
+        42
+      ],
+      [
+        218,
+        38
+      ]
+    ]
+  },
+  "LabelSpreading_prop40_seed42": {
+    "model": "LabelSpreading",
+    "proportion_pct": 40,
+    "seed": 42,
+    "confusion_matrix": [
+      [
+        343,
+        57
+      ],
+      [
+        212,
+        44
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop40_seed101": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 40,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        400,
+        0
+      ],
+      [
+        256,
+        0
+      ]
+    ]
+  },
+  "SelfTraining_prop40_seed101": {
+    "model": "SelfTraining",
+    "proportion_pct": 40,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        400,
+        0
+      ],
+      [
+        256,
+        0
+      ]
+    ]
+  },
+  "LabelSpreading_prop40_seed101": {
+    "model": "LabelSpreading",
+    "proportion_pct": 40,
+    "seed": 101,
+    "confusion_matrix": [
+      [
+        350,
+        50
+      ],
+      [
+        202,
+        54
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop40_seed202": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 40,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        390,
+        10
+      ],
+      [
+        238,
+        18
+      ]
+    ]
+  },
+  "SelfTraining_prop40_seed202": {
+    "model": "SelfTraining",
+    "proportion_pct": 40,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        378,
+        22
+      ],
+      [
+        223,
+        33
+      ]
+    ]
+  },
+  "LabelSpreading_prop40_seed202": {
+    "model": "LabelSpreading",
+    "proportion_pct": 40,
+    "seed": 202,
+    "confusion_matrix": [
+      [
+        356,
+        44
+      ],
+      [
+        201,
+        55
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop40_seed303": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 40,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        400,
+        0
+      ],
+      [
+        254,
+        2
+      ]
+    ]
+  },
+  "SelfTraining_prop40_seed303": {
+    "model": "SelfTraining",
+    "proportion_pct": 40,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        400,
+        0
+      ],
+      [
+        254,
+        2
+      ]
+    ]
+  },
+  "LabelSpreading_prop40_seed303": {
+    "model": "LabelSpreading",
+    "proportion_pct": 40,
+    "seed": 303,
+    "confusion_matrix": [
+      [
+        367,
+        33
+      ],
+      [
+        207,
+        49
+      ]
+    ]
+  },
+  "Baseline_LogisticRegression_prop40_seed404": {
+    "model": "Baseline_LogisticRegression",
+    "proportion_pct": 40,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        395,
+        5
+      ],
+      [
+        250,
+        6
+      ]
+    ]
+  },
+  "SelfTraining_prop40_seed404": {
+    "model": "SelfTraining",
+    "proportion_pct": 40,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        395,
+        5
+      ],
+      [
+        250,
+        6
+      ]
+    ]
+  },
+  "LabelSpreading_prop40_seed404": {
+    "model": "LabelSpreading",
+    "proportion_pct": 40,
+    "seed": 404,
+    "confusion_matrix": [
+      [
+        336,
+        64
+      ],
+      [
+        204,
+        52
+      ]
+    ]
+  }
+}
