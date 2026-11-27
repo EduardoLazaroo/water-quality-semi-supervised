@@ -1,240 +1,313 @@
-"""
-Generates publication-grade PDF version of the technical report using ReportLab.
-Includes styling, tables, formatted text, and embedded figures.
-"""
+"""Gera a versão resumida em PDF do relatório técnico a partir dos arquivos em results/ e figures/."""
 
 import os
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+
+import pandas as pd
 from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Image, Table, TableStyle, KeepTogether, HRFlowable
+    HRFlowable,
+    Image,
+    KeepTogether,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
 )
 
-def build_pdf_report():
+MODEL_ORDER = [
+    ("Baseline_LogisticRegression", "Baseline (Regressão Logística)"),
+    ("SelfTraining", "Self-Training (Regressão Logística)"),
+    ("LabelSpreading", "Label Spreading (k-NN, k=7)"),
+]
+
+
+def _fmt_num(value: float, decimals: int = 4) -> str:
+    return f"{value:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _scaled_image(path: str, max_width: float) -> Image:
+    """Carrega imagem preservando exatamente a proporção original."""
+    width, height = ImageReader(path).getSize()
+    aspect = height / float(width)
+    return Image(path, width=max_width, height=max_width * aspect)
+
+
+def _build_summary_table(
+    summary_df: pd.DataFrame,
+    header_style: ParagraphStyle,
+    cell_style: ParagraphStyle,
+) -> Table:
+    table_data = [
+        [
+            Paragraph("Modelo", header_style),
+            Paragraph("Rótulos", header_style),
+            Paragraph("Macro-F1", header_style),
+            Paragraph("Acurácia balanceada", header_style),
+            Paragraph("Acurácia", header_style),
+            Paragraph("Pseudorrótulos", header_style),
+        ]
+    ]
+
+    best_f1 = summary_df.groupby("proportion_pct")["macro_f1_mean"].max().to_dict()
+    best_bal = summary_df.groupby("proportion_pct")["balanced_acc_mean"].max().to_dict()
+
+    for model_key, model_label in MODEL_ORDER:
+        subset = summary_df[summary_df["model"] == model_key].sort_values(
+            "proportion_pct"
+        )
+        for _, row in subset.iterrows():
+            prop = int(row["proportion_pct"])
+            f1_txt = f"{_fmt_num(row['macro_f1_mean'])} ± {_fmt_num(row['macro_f1_std'])}"
+            bal_txt = f"{_fmt_num(row['balanced_acc_mean'])} ± {_fmt_num(row['balanced_acc_std'])}"
+            acc_txt = f"{_fmt_num(row['accuracy_mean'])} ± {_fmt_num(row['accuracy_std'])}"
+
+            if abs(row["macro_f1_mean"] - best_f1[prop]) < 1e-12:
+                f1_txt = f"<b>{f1_txt}</b>"
+            if abs(row["balanced_acc_mean"] - best_bal[prop]) < 1e-12:
+                bal_txt = f"<b>{bal_txt}</b>"
+
+            if model_key == "LabelSpreading":
+                pseudo_txt = "—"
+                name_txt = f"<b>{model_label}</b>"
+            elif model_key == "Baseline_LogisticRegression":
+                pseudo_txt = "0,0"
+                name_txt = model_label
+            else:
+                pseudo_txt = (
+                    f"{_fmt_num(row['pseudolabels_mean'], 1)} ± "
+                    f"{_fmt_num(row['pseudolabels_std'], 1)}"
+                )
+                name_txt = model_label
+
+            table_data.append(
+                [
+                    Paragraph(name_txt, cell_style),
+                    Paragraph(f"{prop}%", cell_style),
+                    Paragraph(f1_txt, cell_style),
+                    Paragraph(bal_txt, cell_style),
+                    Paragraph(acc_txt, cell_style),
+                    Paragraph(pseudo_txt, cell_style),
+                ]
+            )
+
+    table = Table(table_data, colWidths=[136, 44, 92, 92, 84, 84])
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1b4f72")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bdc3c7")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, 4), [colors.white, colors.HexColor("#f8f9f9")]),
+                ("ROWBACKGROUNDS", (0, 5), (-1, 8), [colors.white, colors.HexColor("#f8f9f9")]),
+                ("ROWBACKGROUNDS", (0, 9), (-1, 12), [colors.HexColor("#eafaf1"), colors.HexColor("#d4efdf")]),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+            ]
+        )
+    )
+    return table
+
+
+def build_pdf_report() -> None:
+    summary_path = os.path.join("results", "experimental_summary_metrics.csv")
+    paired_path = os.path.join("results", "paired_macro_f1_comparisons.csv")
+
+    summary_df = pd.read_csv(summary_path)
+    paired_df = pd.read_csv(paired_path)
+
     pdf_path = "relatorio_tecnico.pdf"
     doc = SimpleDocTemplate(
         pdf_path,
         pagesize=letter,
         leftMargin=40,
         rightMargin=40,
-        topMargin=40,
-        bottomMargin=40
+        topMargin=38,
+        bottomMargin=38,
     )
 
     styles = getSampleStyleSheet()
 
-    # Custom styles
     title_style = ParagraphStyle(
-        'DocTitle',
-        parent=styles['Heading1'],
-        fontName='Helvetica-Bold',
-        fontSize=18,
-        leading=22,
-        textColor=colors.HexColor('#1b4f72'),
-        spaceAfter=6
+        "DocTitle",
+        parent=styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=16.5,
+        leading=20,
+        textColor=colors.HexColor("#1b4f72"),
+        spaceAfter=5,
     )
-
     subtitle_style = ParagraphStyle(
-        'DocSubTitle',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=11,
-        leading=14,
-        textColor=colors.HexColor('#566573'),
-        spaceAfter=12
-    )
-
-    h1_style = ParagraphStyle(
-        'H1',
-        parent=styles['Heading2'],
-        fontName='Helvetica-Bold',
-        fontSize=13,
-        leading=16,
-        textColor=colors.HexColor('#1b4f72'),
-        spaceBefore=12,
-        spaceAfter=6
-    )
-
-    h2_style = ParagraphStyle(
-        'H2',
-        parent=styles['Heading3'],
-        fontName='Helvetica-Bold',
-        fontSize=10.5,
-        leading=13,
-        textColor=colors.HexColor('#2874a6'),
-        spaceBefore=8,
-        spaceAfter=4
-    )
-
-    body_style = ParagraphStyle(
-        'Body',
-        parent=styles['Normal'],
-        fontName='Helvetica',
-        fontSize=9,
-        leading=12.5,
-        textColor=colors.HexColor('#2c3e50'),
-        spaceAfter=6
-    )
-
-    callout_style = ParagraphStyle(
-        'Callout',
-        parent=styles['Normal'],
-        fontName='Helvetica-Oblique',
+        "DocSubTitle",
+        parent=styles["Normal"],
+        fontName="Helvetica",
         fontSize=9.5,
         leading=13,
-        textColor=colors.HexColor('#154360'),
-        backColor=colors.HexColor('#ebf5fb'),
-        borderColor=colors.HexColor('#2980b9'),
-        borderWidth=1,
-        borderPadding=8,
-        spaceBefore=6,
-        spaceAfter=8
+        textColor=colors.HexColor("#566573"),
+        spaceAfter=4,
     )
-
+    h1_style = ParagraphStyle(
+        "H1",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=11.5,
+        leading=14.5,
+        textColor=colors.HexColor("#1b4f72"),
+        spaceBefore=10,
+        spaceAfter=4,
+    )
+    body_style = ParagraphStyle(
+        "Body",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=12.5,
+        textColor=colors.HexColor("#2c3e50"),
+        spaceAfter=5,
+    )
+    callout_style = ParagraphStyle(
+        "Callout",
+        parent=styles["Normal"],
+        fontName="Helvetica-Oblique",
+        fontSize=9,
+        leading=12.5,
+        textColor=colors.HexColor("#154360"),
+        backColor=colors.HexColor("#ebf5fb"),
+        borderColor=colors.HexColor("#2980b9"),
+        borderWidth=0.8,
+        borderPadding=7,
+        spaceBefore=4,
+        spaceAfter=7,
+    )
     table_header_style = ParagraphStyle(
-        'TH',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
+        "TH",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
         fontSize=8,
         leading=9.5,
         textColor=colors.white,
-        alignment=1
+        alignment=1,
     )
-
     table_cell_style = ParagraphStyle(
-        'TC',
-        parent=styles['Normal'],
-        fontName='Helvetica',
+        "TC",
+        parent=styles["Normal"],
+        fontName="Helvetica",
         fontSize=7.5,
         leading=9,
-        textColor=colors.HexColor('#2c3e50'),
-        alignment=1
+        textColor=colors.HexColor("#2c3e50"),
+        alignment=1,
     )
 
-    story = []
+    ls_20 = paired_df[
+        (paired_df["comparison"] == "LabelSpreading vs Baseline")
+        & (paired_df["proportion_pct"] == 20)
+    ].iloc[0]
+    ls_40 = paired_df[
+        (paired_df["comparison"] == "LabelSpreading vs Baseline")
+        & (paired_df["proportion_pct"] == 40)
+    ].iloc[0]
 
-    # Title & Header
-    story.append(Paragraph("Aprendizado Semissupervisionado na Classificação da Potabilidade da Água", title_style))
-    story.append(Paragraph("<b>UNESP — Mestrado</b> &nbsp;|&nbsp; <b>Disciplina:</b> Mineração de Dados &nbsp;|&nbsp; <b>Atividade 2</b>", subtitle_style))
-    story.append(Paragraph("<b>Autores:</b> Eduardo Lázaro e Bruno Pavan &nbsp;|&nbsp; <b>Professora:</b> Veronica", subtitle_style))
-    story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#1b4f72'), spaceBefore=2, spaceAfter=10))
-
-    # Research Question Callout
-    story.append(Paragraph(
-        "<b>Pergunta Central de Pesquisa:</b> <i>\"Como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?\"</i>",
-        callout_style
-    ))
-
-    # 1. Introdução
-    story.append(Paragraph("1. Introdução e Contexto", h1_style))
-    story.append(Paragraph(
-        "O acesso à água potável constitui a Meta 6 dos Objetivos de Desenvolvimento Sustentável da ONU. "
-        "Enquanto sensores modernos permitem registrar continuamente grandezas físico-químicas da água (pH, turbidez, sólidos dissolvidos), "
-        "a confirmação de potabilidade exige ensaios microbiológicos e espectrométricos dispendiosos. "
-        "Essa assimetria gera vastas coleções de dados contínuos com <b>severa escassez de rótulos confirmados</b>. "
-        "O Aprendizado Semissupervisionado (SSL) busca utilizar a estrutura geométrica dos dados não rotulados para aperfeiçoar a decisão do classificador.",
-        body_style
-    ))
-
-    # 2. Metodologia Experimental
-    story.append(Paragraph("2. Metodologia e Protocolo Livre de Vazamento", h1_style))
-    story.append(Paragraph(
-        "O protocolo experimental avaliou três técnicas metodologicamente alinhadas: <b>Baseline de Regressão Logística</b>, "
-        "<b>Self-Training</b> (com estimador logístico e limiar de confiança &tau; = 0,75) e <b>Label Spreading</b> (baseado em grafo k-NN com k=7 e amortecimento &alpha; = 0,8). "
-        "O dataset foi dividido em 80% treino (2.620 amostras) e 20% teste (656 amostras) com estratificação. "
-        "O conjunto de teste permaneceu estritamente isolado: imputação por mediana e padronização com StandardScaler foram ajustadas exclusivamente no treino. "
-        "Simularam-se cenários de 5%, 10%, 20% e 40% de dados rotulados ao longo de 5 sementes aleatórias independentes, totalizando <b>60 execuções experimentais controladas</b>.",
-        body_style
-    ))
-
-    # 3. Resultados Consolidados Table
-    story.append(Paragraph("3. Resultados Experimentais Consolidados (60 Execuções)", h1_style))
-    
-    table_data = [
-        [
-            Paragraph("Modelo", table_header_style),
-            Paragraph("Rótulos (%)", table_header_style),
-            Paragraph("Macro-F1 (Média ± Desv)", table_header_style),
-            Paragraph("Acurácia Balanceada", table_header_style),
-            Paragraph("Acurácia Geral", table_header_style),
-            Paragraph("Pseudorrótulos", table_header_style)
-        ],
-        [Paragraph("Baseline (Regressão Logística)", table_cell_style), Paragraph("5%", table_cell_style), Paragraph("0,4681 ± 0,0315", table_cell_style), Paragraph("0,5097 ± 0,0223", table_cell_style), Paragraph("0,5890 ± 0,0262", table_cell_style), Paragraph("0,0", table_cell_style)],
-        [Paragraph("Baseline (Regressão Logística)", table_cell_style), Paragraph("10%", table_cell_style), Paragraph("0,4418 ± 0,0433", table_cell_style), Paragraph("0,5123 ± 0,0139", table_cell_style), Paragraph("0,6055 ± 0,0066", table_cell_style), Paragraph("0,0", table_cell_style)],
-        [Paragraph("Baseline (Regressão Logística)", table_cell_style), Paragraph("20%", table_cell_style), Paragraph("0,4214 ± 0,0267", table_cell_style), Paragraph("0,5119 ± 0,0104", table_cell_style), Paragraph("0,6134 ± 0,0072", table_cell_style), Paragraph("0,0", table_cell_style)],
-        [Paragraph("Baseline (Regressão Logística)", table_cell_style), Paragraph("40%", table_cell_style), Paragraph("0,4045 ± 0,0251", table_cell_style), Paragraph("0,5081 ± 0,0087", table_cell_style), Paragraph("0,6134 ± 0,0049", table_cell_style), Paragraph("0,0", table_cell_style)],
-        
-        [Paragraph("Self-Training (Regressão Logística)", table_cell_style), Paragraph("5%", table_cell_style), Paragraph("0,4615 ± 0,0169", table_cell_style), Paragraph("0,5042 ± 0,0151", table_cell_style), Paragraph("0,5826 ± 0,0293", table_cell_style), Paragraph("2.255,8 ± 64,4", table_cell_style)],
-        [Paragraph("Self-Training (Regressão Logística)", table_cell_style), Paragraph("10%", table_cell_style), Paragraph("0,4433 ± 0,0273", table_cell_style), Paragraph("0,5067 ± 0,0194", table_cell_style), Paragraph("0,5976 ± 0,0218", table_cell_style), Paragraph("2.082,4 ± 75,3", table_cell_style)],
-        [Paragraph("Self-Training (Regressão Logística)", table_cell_style), Paragraph("20%", table_cell_style), Paragraph("0,4081 ± 0,0178", table_cell_style), Paragraph("0,5069 ± 0,0053", table_cell_style), Paragraph("0,6107 ± 0,0092", table_cell_style), Paragraph("1.388,2 ± 817,7", table_cell_style)],
-        [Paragraph("Self-Training (Regressão Logística)", table_cell_style), Paragraph("40%", table_cell_style), Paragraph("0,4260 ± 0,0515", table_cell_style), Paragraph("0,5136 ± 0,0155", table_cell_style), Paragraph("0,6128 ± 0,0084", table_cell_style), Paragraph("221,2 ± 316,3", table_cell_style)],
-
-        [Paragraph("<b>Label Spreading (k-NN, k=7)</b>", table_cell_style), Paragraph("5%", table_cell_style), Paragraph("<b>0,4833 ± 0,0246</b>", table_cell_style), Paragraph("0,5047 ± 0,0188", table_cell_style), Paragraph("0,5668 ± 0,0219", table_cell_style), Paragraph("—", table_cell_style)],
-        [Paragraph("<b>Label Spreading (k-NN, k=7)</b>", table_cell_style), Paragraph("10%", table_cell_style), Paragraph("<b>0,4860 ± 0,0277</b>", table_cell_style), Paragraph("<b>0,5174 ± 0,0095</b>", table_cell_style), Paragraph("0,5893 ± 0,0077", table_cell_style), Paragraph("—", table_cell_style)],
-        [Paragraph("<b>Label Spreading (k-NN, k=7)</b>", table_cell_style), Paragraph("20%", table_cell_style), Paragraph("<b>0,5149 ± 0,0117</b>", table_cell_style), Paragraph("<b>0,5370 ± 0,0100</b>", table_cell_style), Paragraph("0,6064 ± 0,0112", table_cell_style), Paragraph("—", table_cell_style)],
-        [Paragraph("<b>Label Spreading (k-NN, k=7)</b>", table_cell_style), Paragraph("40%", table_cell_style), Paragraph("<b>0,5092 ± 0,0187</b>", table_cell_style), Paragraph("<b>0,5372 ± 0,0181</b>", table_cell_style), Paragraph("0,6116 ± 0,0201", table_cell_style), Paragraph("—", table_cell_style)],
+    story = [
+        Paragraph(
+            "Aprendizado semissupervisionado na classificação da potabilidade da água",
+            title_style,
+        ),
+        Paragraph(
+            "<b>UNESP — Mestrado</b> &nbsp;|&nbsp; <b>Disciplina:</b> Mineração de Dados &nbsp;|&nbsp; <b>Atividade 2</b>",
+            subtitle_style,
+        ),
+        Paragraph(
+            "<b>Autores:</b> Eduardo Lázaro e Bruno Pavan &nbsp;|&nbsp; <b>Professora:</b> Veronica",
+            subtitle_style,
+        ),
+        HRFlowable(
+            width="100%",
+            thickness=1.2,
+            color=colors.HexColor("#1b4f72"),
+            spaceBefore=3,
+            spaceAfter=8,
+        ),
+        Paragraph(
+            "<b>Pergunta de pesquisa:</b> \"Como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?\"",
+            callout_style,
+        ),
+        Paragraph("1. Contexto e objetivo", h1_style),
+        Paragraph(
+            "No monitoramento da qualidade da água, sensores físico-químicos registram continuamente variáveis como pH, turbidez e sólidos dissolvidos, enquanto a confirmação laboratorial da potabilidade tem custo e tempo elevados. "
+            "Este estudo compara duas técnicas semissupervisionadas — <b>Self-Training</b> e <b>Label Spreading</b> — com um baseline supervisionado de <b>Regressão Logística</b> no dataset <i>Water Potability</i> (3.276 amostras; 60,99% não potável e 39,01% potável).",
+            body_style,
+        ),
+        Paragraph("2. Protocolo experimental", h1_style),
+        Paragraph(
+            "Os dados foram divididos de forma estratificada em 80% treino (2.620 amostras) e 20% teste (656 amostras, mantidas isoladas). "
+            "A imputação pela mediana e a padronização (<i>StandardScaler</i>) foram ajustadas apenas no treino. "
+            "Foram simuladas quatro frações de exemplos rotulados no treino (5%, 10%, 20% e 40%) em cinco sementes (42, 101, 202, 303 e 404), totalizando 60 execuções. "
+            "Em cada repetição, os três modelos receberam exatamente os mesmos exemplos rotulados. "
+            "O Self-Training utilizou Regressão Logística com limiar &tau; = 0,75 (máx. 10 iterações) e o Label Spreading utilizou grafo k-NN (k = 7, &alpha; = 0,8).",
+            body_style,
+        ),
+        Paragraph("3. Resultados consolidados (60 execuções)", h1_style),
+        _build_summary_table(summary_df, table_header_style, table_cell_style),
+        Spacer(1, 8),
+        Paragraph("4. Comparação pareada em Macro-F1", h1_style),
+        Paragraph(
+            f"Nas comparações pareadas por semente contra o baseline, o Label Spreading venceu nas cinco repetições em 20% e 40% de rótulos. "
+            f"As diferenças médias em Macro-F1 foram {_fmt_num(ls_20['mean_difference'])} "
+            f"(IC 95%: {_fmt_num(ls_20['ci95_lower'])} a {_fmt_num(ls_20['ci95_upper'])}) em 20% e "
+            f"{_fmt_num(ls_40['mean_difference'])} "
+            f"(IC 95%: {_fmt_num(ls_40['ci95_lower'])} a {_fmt_num(ls_40['ci95_upper'])}) em 40%. "
+            f"Como há cinco pares por cenário, o teste exato de sinais bicaudal resulta em p = {_fmt_num(ls_20['sign_test_pvalue'])}; "
+            "os resultados indicam vantagem prática consistente nesses dois cenários, mas não permitem afirmar significância estatística ao nível de 5%.",
+            body_style,
+        ),
     ]
 
-    t = Table(table_data, colWidths=[130, 50, 95, 95, 80, 80])
-    t.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1b4f72')),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#bdc3c7')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, 4), [colors.white, colors.HexColor('#f8f9f9')]),
-        ('ROWBACKGROUNDS', (0, 5), (-1, 8), [colors.white, colors.HexColor('#f8f9f9')]),
-        ('ROWBACKGROUNDS', (0, 9), (-1, 12), [colors.HexColor('#eafaf1'), colors.HexColor('#d4efdf')]),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-    ]))
-    story.append(t)
-    story.append(Spacer(1, 10))
+    f1_fig = os.path.join("figures", "experiment_macro_f1_vs_labeled_ratio.png")
+    visual_header = Paragraph("5. Comparação visual", h1_style)
+    if os.path.exists(f1_fig):
+        story.append(
+            KeepTogether([visual_header, _scaled_image(f1_fig, max_width=390), Spacer(1, 6)])
+        )
+    else:
+        story.append(visual_header)
 
-    story.append(Paragraph("4. Comparação Pareada em Macro-F1", h1_style))
-    story.append(Paragraph(
-        "Como os métodos usam as mesmas sementes e amostras rotuladas em cada cenário, as diferenças em Macro-F1 foram comparadas de forma pareada. "
-        "O Label Spreading venceu o baseline nas cinco repetições dos cenários de 20% e 40% de rótulos. "
-        "As diferenças médias foram 0,0935 (IC 95%: 0,0566 a 0,1304) e 0,1047 (IC 95%: 0,0663 a 0,1430), respectivamente. "
-        "O teste exato de sinais resultou em p=0,0625 nos dois casos; com apenas cinco pares, o resultado indica vantagem prática, mas não significância a 5%.",
-        body_style
-    ))
-
-    story.append(Paragraph("5. Gráficos Comparativos de Desempenho", h1_style))
-    if os.path.exists("figures/experiment_macro_f1_vs_labeled_ratio.png"):
-        story.append(Image("figures/experiment_macro_f1_vs_labeled_ratio.png", width=420, height=210))
-        story.append(Spacer(1, 6))
-    if os.path.exists("figures/confusion_matrices_40_percent.png"):
-        story.append(Paragraph("<b>Matrizes de Confusão Comparativas no Cenário com 40% de Rótulos</b>", h2_style))
-        story.append(Image("figures/confusion_matrices_40_percent.png", width=460, height=138))
+    cm_fig = os.path.join("figures", "confusion_matrices_40_percent.png")
+    if os.path.exists(cm_fig):
+        story.append(_scaled_image(cm_fig, max_width=470))
         story.append(Spacer(1, 6))
 
-    story.append(Paragraph("6. Discussão e Conclusão", h1_style))
-    story.append(Paragraph(
-        "<b>1. Superioridade do Label Spreading:</b> O Label Spreading obteve o maior Macro-F1 em todos os cenários (0,4833 a 0,5149) "
-        "e alcançou a melhor acurácia balanceada a 20% e 40% (0,5370 e 0,5372). Por ser um método não paramétrico baseado em grafos laplacianos, "
-        "ele captura aglomerados locais da classe minoritária (água potável), evitando o colapso preditivo.<br/>"
-        "<b>2. Colapso do Baseline e o 'Paradoxo da Acurácia':</b> Com mais dados rotulados (40%), o baseline logístico converge para a predição quase exclusiva "
-        "da classe 0 (não potável). Sua acurácia sobe para 61,34% (taxa a priori), mas seu Macro-F1 desaba de 0,4681 para 0,4045, obtendo revocação de apenas 3,9% na classe potável.<br/>"
-        "<b>3. Propagação de Erro no Self-Training:</b> A 5% de rótulos, o modelo absorveu mais de 2.250 pseudorrótulos enviesados, sofrendo de <i>confirmation bias</i>.<br/>"
-        "<b>Resposta à Pergunta de Pesquisa:</b> A quantidade de dados rotulados influencia positivamente o <b>Label Spreading</b>, "
-        "elevando seu desempenho e reduzindo a variância amostral pela metade. Para técnicas lineares (Baseline e Self-Training), "
-        "o aumento de dados rotulados acelerou o colapso para a classe majoritária, demonstrando que métodos semissupervisionados baseados em variedades de grafos "
-        "são a escolha superior e metodologicamente recomendada para este problema.",
-        body_style
-    ))
-
-    story.append(Paragraph("7. Referências Bibliográficas", h1_style))
-    story.append(Paragraph(
-        "1. Chapelle, O., Schölkopf, B., & Zien, A. (2006). <i>Semi-Supervised Learning</i>. MIT Press.<br/>"
-        "2. Zhou, D., et al. (2004). Learning with local and global consistency. <i>NeurIPS</i>, 16, 321–328.<br/>"
-        "3. Triguero, I., et al. (2015). Self-labeled techniques for semi-supervised learning. <i>KAIS</i>, 42(2), 245–284.<br/>"
-        "4. Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. <i>JMLR</i>, 12, 2825–2830.",
-        body_style
-    ))
+    story.extend(
+        [
+            Paragraph("6. Discussão e conclusão", h1_style),
+            Paragraph(
+                "<b>Desempenho do Label Spreading:</b> obteve o maior Macro-F1 médio nos quatro cenários (0,4833 a 0,5149) e a maior acurácia balanceada a partir de 10% (chegando a 0,5372 em 40%). "
+                "Como não há correlação linear simples entre os atributos e a potabilidade (|r| &le; 0,03), a difusão local em grafo k-NN preservou melhor a detecção da classe minoritária.<br/>"
+                "<b>Degradação do baseline linear:</b> ao aumentar os rótulos de 5% para 40%, a acurácia do baseline subiu de 58,90% para 61,34% (próxima da proporção da classe 0), mas o Macro-F1 caiu de 0,4681 para 0,4045. "
+                "Na semente 42 em 40%, a revocação da classe potável caiu para 3,9% (10/256), e na semente 101 o modelo previu apenas a classe 0.<br/>"
+                "<b>Self-Training:</b> com 5% de rótulos, incorporou em média 2.255,8 pseudorrótulos (90,6% dos não rotulados), reforçando o viés do estimador linear. Em 40%, não adicionou pseudorrótulos em três das cinco sementes.<br/>"
+                "<b>Resposta à pergunta de pesquisa:</b> aumentar a proporção de rótulos beneficiou o Label Spreading até 20% (mantendo o patamar em 40%), enquanto nos modelos lineares acentuou o viés para a classe majoritária. "
+                "Entre as técnicas avaliadas, o Label Spreading com grafo k-NN foi a opção mais adequada ao problema.",
+                body_style,
+            ),
+            Paragraph("7. Referências", h1_style),
+            Paragraph(
+                "1. Chapelle, O., Schölkopf, B., &amp; Zien, A. (Eds.). (2006). <i>Semi-Supervised Learning</i>. MIT Press.<br/>"
+                "2. Zhou, D., et al. (2004). Learning with local and global consistency. <i>NeurIPS</i>, 16, 321–328.<br/>"
+                "3. Triguero, I., García, S., &amp; Herrera, F. (2015). Self-labeled techniques for semi-supervised learning. <i>KAIS</i>, 42(2), 245–284.<br/>"
+                "4. Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. <i>JMLR</i>, 12, 2825–2830.<br/>"
+                "5. Kadiwal, A. (2021). <i>Water Potability Dataset</i>. Kaggle.",
+                body_style,
+            ),
+        ]
+    )
 
     doc.build(story)
-    print("PDF 'relatorio_tecnico.pdf' gerado com sucesso!")
+    print(f"PDF gerado em: {pdf_path}")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     build_pdf_report()

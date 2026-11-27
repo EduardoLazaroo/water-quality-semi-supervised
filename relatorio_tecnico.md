@@ -4,296 +4,296 @@
 **Atividade:** Atividade 2 — Aprendizado Semissupervisionado  
 **Autores:** Eduardo Lázaro e Bruno Pavan  
 **Professora:** Veronica  
-**Dataset:** Water Quality (*Water Potability*) — Kaggle  
-**Reprodução:** sementes fixadas, dependências em `requirements.txt` e pré-processamento ajustado somente no treino  
-
----
+**Dataset:** Water Quality (*Water Potability*) — Kaggle
 
 ## Resumo
-O estudo compara **Self-Training** e **Label Spreading** com um baseline de Regressão Logística na classificação da potabilidade da água. O treino foi submetido a quatro níveis de rótulos disponíveis (5%, 10%, 20% e 40%), com cinco sementes em cada cenário. Isso gerou 60 execuções.
 
-O Label Spreading apresentou o maior Macro-F1 médio em todos os cenários e chegou a $0{,}5149 \pm 0{,}0117$ com 20% dos dados rotulados. O resultado deve ser interpretado com cautela: como há somente cinco repetições por cenário, o teste exato de sinais não rejeitou a hipótese de empate ao nível de 5%. O intervalo de confiança pareado para a diferença em Macro-F1 foi positivo nos cenários de 20% e 40%, indicando uma vantagem prática nesses dois casos. O Self-Training não apresentou ganho consistente em relação ao baseline.
+Este trabalho compara duas técnicas de aprendizado semissupervisionado — **Self-Training** e **Label Spreading** — com um baseline supervisionado de **Regressão Logística** na classificação da potabilidade da água. O conjunto de treinamento foi avaliado sob quatro proporções de exemplos rotulados (5%, 10%, 20% e 40%), com cinco sementes aleatórias por cenário, totalizando 60 execuções.
 
----
+O Label Spreading alcançou o maior Macro-F1 médio em todos os cenários, com pico de $0{,}5149 \pm 0{,}0117$ em 20% de rótulos, além da maior acurácia balanceada em 20% ($0{,}5370$) e 40% ($0{,}5372$). Nas comparações pareadas em Macro-F1, venceu o baseline nas cinco sementes nesses dois cenários, com intervalos de confiança t de 95% estritamente positivos. Como há apenas cinco repetições por cenário, o teste exato de sinais bicaudal resulta em $p = 0{,}0625$, indicando vantagem prática consistente, porém sem significância estatística ao nível de 5%. O Self-Training não trouxe ganho consistente sobre o baseline e incorporou grande volume de pseudorrótulos quando havia poucos dados rotulados.
 
-## 1. Introdução e Contextualização do Problema
-A disponibilização de água potável segura constitui um dos pilares da saúde pública global e está catalogada como a Meta 6 dos Objetivos de Desenvolvimento Sustentável das Nações Unidas (ODS 6). No monitoramento ambiental de mananciais e plantas de tratamento, a aquisição de parâmetros físico-químicos contínuos (como condutividade elétrica, turbidez, sólidos dissolvidos e pH) tornou-se economicamente acessível por meio de sondas e sensores *in situ*.
+## 1. Introdução
 
-Todavia, a determinação inequívoca da potabilidade da água requer baterias laboratoriais complexas, incluindo quantificação de compostos orgânicos voláteis, trihalometanos, agentes microbiológicos patogênicos e espectrometria de massas. Tais análises demandam tempo de incubação, infraestrutura laboratoriais especializadas, reagentes químicos de alto custo e intervenção humana qualificada. Essa assimetria operacional gera vastos volumes de dados de sensores com **escassez crítica de rótulos confirmados de potabilidade**.
+O monitoramento da qualidade da água para consumo humano é uma atividade central em saúde pública e integra a Meta 6 dos Objetivos de Desenvolvimento Sustentável da ONU (ODS 6). Em sistemas de monitoramento ambiental e estações de tratamento, medições físico-químicas básicas — como pH, condutividade elétrica, turbidez e sólidos dissolvidos — podem ser coletadas continuamente com sensores de baixo custo.
 
-Nesse contexto, o **Aprendizado Semissupervisionado** emerge como um paradigma promissor, postulando que a estrutura geométrica subjacente e a distribuição marginal $p(\mathbf{x})$ dos dados não rotulados podem guiar a fronteira de decisão de classificadores quando $p(\mathbf{x}, y)$ é conhecido apenas para uma amostra restrita.
+A confirmação de que uma amostra é própria para consumo, porém, depende de ensaios laboratoriais mais demorados e caros, que envolvem análises microbiológicas e quantificação de compostos orgânicos e subprodutos de desinfecção. Na prática, isso produz bases com muitos registros físico-químicos sem rótulo confirmado de potabilidade.
 
----
+O aprendizado semissupervisionado busca lidar com esse tipo de cenário usando tanto os poucos exemplos rotulados quanto a distribuição marginal $p(\mathbf{x})$ dos exemplos não rotulados para ajustar a fronteira de decisão. Neste estudo, investigamos se essa abordagem traz ganho real no dataset *Water Potability* e como o comportamento dos algoritmos varia conforme a fração de rótulos disponíveis aumenta.
 
-## 2. Pergunta Central de Pesquisa e Objetivos
+## 2. Pergunta de pesquisa e objetivos
 
-### 2.1 Pergunta Central de Pesquisa
-> **"Como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?"**
+A condução experimental foi organizada em torno da seguinte pergunta de pesquisa:
 
-### 2.2 Objetivos Específicos
-1. **Caracterizar** o comportamento preditivo das técnicas semissupervisionadas **Label Spreading** e **Self-Training** sob quatro regimes crescentes de supervisão: 5%, 10%, 20% e 40% de dados rotulados no treino.
-2. **Avaliar** se a incorporação de dados não rotulados fornece ganho empírico mensurável em relação a um classificador puramente supervisionado (Baseline de Regressão Logística).
-3. **Garantir consistência metodológica**, utilizando exatamente o mesmo classificador-base (Regressão Logística) para o Baseline e para o Self-Training, além de compartilhar partições estritamente idênticas entre os modelos em cada uma das 5 repetições.
-4. **Investigar riscos de propagação de erro (*confirmation bias*)** no Self-Training através da contabilidade sistemática do volume de pseudorrótulos aceitos por limiar de confiança ($\tau = 0{,}75$).
-5. **Diagnosticar distorções de avaliação** causadas pelo desbalanceamento de classes, demonstrando a superioridade diagnóstica do **Macro-F1**, da **Acurácia Balanceada** e das **Matrizes de Confusão** sobre a acurácia convencional.
+> Como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?
 
----
+Os objetivos específicos do estudo são:
 
-## 3. Fundamentação Teórica
+1. Comparar o desempenho de **Label Spreading** e **Self-Training** sob quatro níveis de supervisão no treino (5%, 10%, 20% e 40% de dados rotulados).
+2. Verificar se o uso de exemplos não rotulados traz ganho sobre um classificador puramente supervisionado (**Regressão Logística**) treinado apenas com os rótulos disponíveis.
+3. Manter a comparação controlada usando o mesmo classificador-base no Baseline e no Self-Training e garantindo a mesma partição de rótulos para os três métodos em cada uma das cinco sementes.
+4. Acompanhar o número de pseudorrótulos aceitos pelo Self-Training (com limiar $\tau = 0{,}75$) para avaliar a ocorrência de propagação de erro (*confirmation bias*).
+5. Analisar os efeitos do desbalanceamento de classes por meio de **Macro-F1**, **acurácia balanceada** e **matrizes de confusão**, mostrando os limites da acurácia convencional neste problema.
 
-### 3.1 Hipóteses Estruturais do Aprendizado Semissupervisionado
-De acordo com Chapelle, Schölkopf e Zien (2006), o aprendizado semissupervisionado só é capaz de superar o aprendizado puramente supervisionado se a distribuição conjunta $p(\mathbf{x}, y)$ mantiver vínculos consistentes com a distribuição marginal $p(\mathbf{x})$. Três hipóteses formais governam esses métodos:
-1. **Hipótese de Suavidade (*Smoothness Assumption*)**: Se dois pontos $\mathbf{x}_1$ e $\mathbf{x}_2$ estão próximos em uma região densa do espaço de entrada, seus rótulos $y_1$ e $y_2$ tendem a ser idênticos.
-2. **Hipótese de Baixa Densidade / Agrupamento (*Cluster Assumption*)**: A fronteira de decisão ótima deve atravessar regiões de baixa densidade amostral, evitando cortar aglomerados homogêneos de dados.
-3. **Hipótese da Variedade (*Manifold Assumption*)**: Os dados de alta dimensionalidade concentram-se aproximadamente sobre subvariedades topológicas de dimensão intrínseca inferior.
+## 3. Fundamentação teórica
 
-### 3.2 Baseline Supervisionado: Regressão Logística
-A Regressão Logística modela a probabilidade condicional posterior $P(Y=1 | \mathbf{x})$ por intermédio da função logística:
-$$P(Y=1 | \mathbf{x}; \mathbf{w}, b) = \sigma(\mathbf{w}^T \mathbf{x} + b) = \frac{1}{1 + \exp(-(\mathbf{w}^T \mathbf{x} + b))}$$
-O ajuste dos pesos $\mathbf{w} \in \mathbb{R}^d$ e do viés $b \in \mathbb{R}$ ocorre minimizando a perda de entropia cruzada penalizada com regularização $L_2$ estritamente sobre as instâncias rotuladas $\mathcal{D}_L$:
-$$\mathcal{L}(\mathbf{w}, b) = \sum_{i \in \mathcal{D}_L} \left[ -y_i \ln \sigma(\mathbf{w}^T \mathbf{x}_i + b) - (1 - y_i) \ln(1 - \sigma(\mathbf{w}^T \mathbf{x}_i + b)) \right] + \frac{1}{2C} \|\mathbf{w}\|_2^2$$
-O conjunto não rotulado $\mathcal{D}_U$ é inteiramente ignorado.
+### 3.1 Premissas do aprendizado semissupervisionado
 
-### 3.3 Self-Training com Estimador Logístico
-O *Self-Training* (Yarowsky, 1995; Triguero et al., 2015) é um algoritmo semissupervisionado indutivo do tipo *wrapper*. O procedimento desenvolve-se iterativamente:
-1. Um modelo base $f^{(0)}$ é ajustado sobre $\mathcal{D}_L$.
-2. Para cada amostra não rotulada $\mathbf{x}_u \in \mathcal{D}_U$, estima-se a distribuição de probabilidade prevista $\hat{p}_c(\mathbf{x}_u) = P(Y=c | \mathbf{x}_u)$.
-3. Um conjunto de candidatos confiáveis é selecionado conforme o critério de limiar fixo:
+Segundo Chapelle, Schölkopf e Zien (2006), métodos semissupervisionados só conseguem extrair informação útil de dados não rotulados quando a distribuição marginal $p(\mathbf{x})$ carrega estrutura relacionada à distribuição condicional $p(y \mid \mathbf{x})$. Em geral, esses métodos apoiam-se em três hipóteses:
+
+1. **Hipótese de suavidade (*smoothness assumption*):** pontos $\mathbf{x}_1$ e $\mathbf{x}_2$ próximos em uma região densa do espaço de atributos tendem a compartilhar o mesmo rótulo.
+2. **Hipótese de agrupamento (*cluster assumption*):** a fronteira de decisão tende a passar por regiões de baixa densidade, evitando dividir agrupamentos coesos.
+3. **Hipótese da variedade (*manifold assumption*):** os dados concentram-se próximos a subvariedades de menor dimensão dentro do espaço original de atributos.
+
+### 3.2 Baseline supervisionado: Regressão Logística
+
+A Regressão Logística estima a probabilidade condicional da classe positiva ($Y = 1$) por meio da função sigmoide:
+
+$$P(Y = 1 \mid \mathbf{x}; \mathbf{w}, b) = \sigma(\mathbf{w}^T \mathbf{x} + b) = \frac{1}{1 + \exp(-(\mathbf{w}^T \mathbf{x} + b))}$$
+
+Os parâmetros $\mathbf{w} \in \mathbb{R}^d$ e $b \in \mathbb{R}$ são ajustados minimizando a entropia cruzada binária com regularização $L_2$ apenas sobre o conjunto rotulado $\mathcal{D}_L$:
+
+$$\mathcal{L}(\mathbf{w}, b) = \sum_{i \in \mathcal{D}_L} \left[ -y_i \ln \sigma(\mathbf{w}^T \mathbf{x}_i + b) - (1 - y_i) \ln\bigl(1 - \sigma(\mathbf{w}^T \mathbf{x}_i + b)\bigr) \right] + \frac{1}{2C} \|\mathbf{w}\|_2^2$$
+
+Nesse baseline, o conjunto não rotulado $\mathcal{D}_U$ não é utilizado.
+
+### 3.3 Self-Training com estimador logístico
+
+O *Self-Training* (Yarowsky, 1995; Triguero et al., 2015) é uma abordagem indutiva iterativa do tipo *wrapper*:
+
+1. Ajusta-se um classificador inicial $f^{(0)}$ sobre $\mathcal{D}_L$.
+2. Para cada exemplo não rotulado $\mathbf{x}_u \in \mathcal{D}_U$, estimam-se as probabilidades de classe $\hat{p}_c(\mathbf{x}_u) = P(Y = c \mid \mathbf{x}_u)$.
+3. Selecionam-se os exemplos cuja confiança supera o limiar $\tau = 0{,}75$:
+
 $$\mathcal{S}^{(t)} = \left\{ (\mathbf{x}_u, \hat{y}_u) \;\middle|\; \mathbf{x}_u \in \mathcal{D}_U^{(t)}, \; \hat{y}_u = \arg\max_c \hat{p}_c(\mathbf{x}_u), \; \max_c \hat{p}_c(\mathbf{x}_u) \ge \tau \right\}$$
-adotando-se $\tau = 0{,}75$.
-4. Os exemplos de $\mathcal{S}^{(t)}$ são incorporados ao conjunto rotulado com seus respectivos pseudorrótulos: $\mathcal{D}_L^{(t+1)} \leftarrow \mathcal{D}_L^{(t)} \cup \mathcal{S}^{(t)}$ e $\mathcal{D}_U^{(t+1)} \leftarrow \mathcal{D}_U^{(t)} \setminus \mathcal{S}^{(t)}$.
-5. O modelo $f^{(t+1)}$ é re-treinado e o ciclo se repete até que nenhum exemplo supere o limiar ou atinja-se `max_iter=10`.
 
-*Limitação Intrínseca:* Quando a fronteira inicial de $f^{(0)}$ possui baixa acurácia balanceada ou calibração distorcida pelo desbalanceamento de classes, o modelo rotula erroneamente instâncias não rotuladas com alta convicção aparente, retroalimentando o próprio erro nas iterações subsequentes (*confirmation bias*).
+4. Os exemplos selecionados passam a integrar o conjunto de treino com seus pseudorrótulos: $\mathcal{D}_L^{(t+1)} \leftarrow \mathcal{D}_L^{(t)} \cup \mathcal{S}^{(t)}$ e $\mathcal{D}_U^{(t+1)} \leftarrow \mathcal{D}_U^{(t)} \setminus \mathcal{S}^{(t)}$.
+5. O modelo é reajustado e o processo segue até que nenhum exemplo atinja o limiar ou até o limite de iterações (`max_iter=10`).
 
-### 3.4 Label Spreading (Zhou et al., 2004)
-O *Label Spreading* é um método baseado em teoria espectral de grafos que opera minimizando uma função de energia que equilibra a fidelidade aos rótulos iniciais com a suavidade intrínseca sobre a geometria dos dados:
+A principal limitação do método é o *confirmation bias*: se o modelo inicial tiver probabilidades mal calibradas ou viés acentuado para a classe majoritária, erros confiantes são incorporados ao conjunto de treino e reforçados nas iterações seguintes.
+
+### 3.4 Label Spreading
+
+O *Label Spreading* (Zhou et al., 2004) representa os exemplos como vértices de um grafo ponderado e minimiza uma função objetivo que equilibra suavidade local no grafo e aderência aos rótulos iniciais:
+
 $$\mathcal{E}(F) = \frac{1}{2} \left[ \sum_{i,j=1}^N W_{ij} \left\| \frac{F_i}{\sqrt{D_{ii}}} - \frac{F_j}{\sqrt{D_{jj}}} \right\|_2^2 + \mu \sum_{i=1}^N \|F_i - Y_i\|_2^2 \right]$$
-onde $W$ é a matriz de afinidade, $D$ é a matriz diagonal de graus ($D_{ii} = \sum_j W_{ij}$), e $S = D^{-1/2} W D^{-1/2}$ é a matriz Laplaciana simétrica normalizada.
 
-A iteração dinâmica de difusão é regida por:
+em que $W$ é a matriz de afinidade, $D$ é a matriz diagonal de graus ($D_{ii} = \sum_j W_{ij}$) e $S = D^{-1/2} W D^{-1/2}$ é a matriz normalizada do grafo. A atualização iterativa é dada por:
+
 $$F^{(t+1)} = \alpha S F^{(t)} + (1 - \alpha) Y$$
-onde $\alpha = \frac{1}{1 + \mu} \in (0, 1)$ representa o parâmetro de retenção (adotado $\alpha = 0{,}8$). O limite estacionário da difusão ($t \to \infty$) é dado em forma fechada por:
+
+onde $\alpha = \frac{1}{1 + \mu} \in (0, 1)$ controla a proporção de informação recebida dos vizinhos em relação aos rótulos iniciais $Y$ (neste trabalho, $\alpha = 0{,}8$, ou seja, 80% de difusão pelos vizinhos e 20% de retenção dos rótulos iniciais). No limite $t \to \infty$, a solução converge para:
+
 $$F^* = (1 - \alpha)(I - \alpha S)^{-1} Y$$
-Diferentemente do *Label Propagation*, o *Label Spreading* regulariza o grafo impedindo que nós rotulados ruidosos imponham condições de contorno rígidas e inalteráveis, conferindo maior resiliência a ruído amostral.
 
----
+Ao contrário do *Label Propagation* clássico, em que os nós rotulados permanecem fixos, o *Label Spreading* permite suavização também sobre esses nós, reduzindo a sensibilidade a ruído nos rótulos.
 
-## 4. Descrição do Dataset e Análise Exploratória
+## 4. Dataset e análise exploratória
 
-### 4.1 Características Estruturais do Dataset
-O dataset *Water Quality (Water Potability)* é composto por **3.276 registros** e **10 atributos**, dos quais 9 são variáveis contínuas físico-químicas e 1 é a variável-alvo binária:
-- `ph`: Potencial hidrogeniônico da água (recomendação OMS: 6.5 a 8.5);
-- `Hardness`: Dureza mineral, indicando concentração de sais de cálcio e magnésio (mg/L);
-- `Solids`: Total de sólidos dissolvidos (TDS em ppm);
-- `Chloramines`: Concentração de cloraminas utilizadas em desinfecção (ppm);
-- `Sulfate`: Concentração de sulfatos dissolvidos (mg/L);
-- `Conductivity`: Condutividade elétrica da água ($\mu$S/cm);
-- `Organic_carbon`: Teor de carbono orgânico total (ppm);
-- `Trihalomethanes`: Concentração de subprodutos de cloração ($\mu$g/L);
-- `Turbidity`: Turbidez da água (NTU);
-- `Potability` (Target): 0 = Água Não Potável, 1 = Água Potável.
+### 4.1 Características do conjunto de dados
 
-### 4.2 Valores Ausentes
-A análise identificou valores nulos em três atributos cruciais:
-- **`Sulfate`**: 781 registros ausentes (**23,84%** do total);
-- **`ph`**: 491 registros ausentes (**14,99%** do total);
-- **`Trihalomethanes`**: 162 registros ausentes (**4,95%** do total).
+O dataset *Water Potability* (Kadiwal, 2021) possui **3.276 amostras** e **10 colunas**, sendo 9 atributos numéricos físico-químicos e 1 variável-alvo binária:
 
-![Valores Ausentes por Atributo](figures/eda_missing_values.png)
+- `ph`: potencial hidrogeniônico da água (faixa recomendada pela OMS: 6,5 a 8,5);
+- `Hardness`: dureza da água, associada a sais de cálcio e magnésio (mg/L);
+- `Solids`: total de sólidos dissolvidos (ppm);
+- `Chloramines`: concentração de cloraminas (ppm);
+- `Sulfate`: concentração de sulfatos dissolvidos (mg/L);
+- `Conductivity`: condutividade elétrica ($\mu$S/cm);
+- `Organic_carbon`: carbono orgânico total (ppm);
+- `Trihalomethanes`: concentração de trihalometanos ($\mu$g/L);
+- `Turbidity`: turbidez (NTU);
+- `Potability` (alvo): `0` = não potável, `1` = potável.
 
-A presença expressiva de valores nulos, notadamente em Sulfato e pH, exige imputação robusta que evite distorções distributivas.
+### 4.2 Valores ausentes
 
-### 4.3 Distribuição da Variável-Alvo
-O dataset apresenta desbalanceamento moderado de classes:
-- **Classe 0 (Não Potável):** 1.998 instâncias (**60,99%**);
-- **Classe 1 (Potável):** 1.278 instâncias (**39,01%**).
+Três atributos apresentam registros nulos:
 
-![Distribuição da Variável-Alvo Potability](figures/eda_class_distribution.png)
+- `Sulfate`: 781 ausentes (23,84%);
+- `ph`: 491 ausentes (14,99%);
+- `Trihalomethanes`: 162 ausentes (4,95%).
 
-Essa proporção de 61:39 é crítica: modelos que sofrem colapso preditivo para a classe majoritária podem atingir 60,99% de acurácia trivial prevendo sempre a classe 0, com revocação zero na classe de interesse (água potável). Isso justifica a estipulação metodológica do **Macro-F1** e da **Acurácia Balanceada** como métricas mestras.
+![Valores ausentes por atributo](figures/eda_missing_values.png)
 
-### 4.4 Correlações Lineares e Complexidade do Espaço
-A matriz de correlação de Pearson revela que as correlações bivariadas entre os atributos físico-químicos e a potabilidade oscilam estritamente entre $-0{,}03$ e $+0{,}03$.
+Como a perda combinada ao remover linhas incompletas reduziria bastante o conjunto de dados, optou-se por imputação numérica pela mediana dentro do pipeline de pré-processamento.
 
-![Matriz de Correlação Linear](figures/eda_correlation_matrix.png)
+### 4.3 Distribuição da variável-alvo
 
-Nenhum atributo individual apresenta correlação linear monotônica com a potabilidade. O problema de separabilidade da água potável é não-linear e reside em relações multivariadas complexas no espaço $\mathbb{R}^9$.
+As classes não são equilibradas:
 
----
+- **Classe 0 (não potável):** 1.998 amostras (60,99%);
+- **Classe 1 (potável):** 1.278 amostras (39,01%).
 
-## 5. Metodologia Experimental e Protocolo Sem Vazamento (*Leakage-Free*)
+![Distribuição da variável-alvo](figures/eda_class_distribution.png)
 
-### 5.1 Isolamento Rigoroso do Conjunto de Teste
-O dataset completo de $N = 3.276$ instâncias foi inicialmente particionado em:
-- **Conjunto de Treinamento:** 80% ($N_{\text{train}} = 2.620$ instâncias: 1.598 classe 0 e 1.022 classe 1);
-- **Conjunto de Teste:** 20% ($N_{\text{test}} = 656$ instâncias: 400 classe 0 e 256 classe 1).
+Nesse cenário, um classificador trivial que preveja sempre a classe 0 obtém cerca de 61% de acurácia com revocação nula na classe 1. Por isso, **Macro-F1** e **acurácia balanceada** foram adotadas como métricas centrais de avaliação.
 
-A separação foi estratificada com semente fixada (`random_state=42`). O conjunto de teste permaneceu integralmente resguardado: **nenhuma estatística descritiva, cálculo de mediana, média, desvio-padrão ou propagação de grafo teve acesso aos dados de teste**.
+### 4.4 Correlações lineares
 
-### 5.2 Pipeline de Pré-Processamento
-1. **Imputação Numérica:** Utilizou-se imputação pela mediana (`SimpleImputer(strategy='median')`), ajustada (`fit`) exclusivamente sobre $X_{\text{train}}$ e aplicada (`transform`) a $X_{\text{train}}$ e $X_{\text{test}}$.
-2. **Padronização:** Como tanto o Label Spreading quanto a Regressão Logística são sensíveis à escala das distâncias euclidianas e penalizações, aplicou-se `StandardScaler()` ajustado exclusivamente no treino.
+A matriz de correlação de Pearson mostra valores muito próximos de zero entre todos os atributos individuais e a variável `Potability`, variando entre $-0{,}03$ e $+0{,}03$.
 
-### 5.3 Cenários Semissupervisionados e Amostragem Estratificada
-Dentro do conjunto de treino ($2.620$ instâncias), simularam-se quatro níveis de disponibilidade de rótulos:
-- **5% rotulados:** 131 exemplos rotulados (80 da classe 0, 51 da classe 1) e 2.489 não rotulados;
-- **10% rotulados:** 262 exemplos rotulados (160 da classe 0, 102 da classe 1) e 2.358 não rotulados;
-- **20% rotulados:** 524 exemplos rotulados (320 da classe 0, 204 da classe 1) e 2.096 não rotulados;
-- **40% rotulados:** 1.048 exemplos rotulados (639 da classe 0, 409 da classe 1) e 1.572 não rotulados.
+![Matriz de correlação de Pearson](figures/eda_correlation_matrix.png)
 
-As amostras não rotuladas receberam o marcador padronizado `-1`.
-Para garantir a representatividade estatística e mitigar o viés amostral, utilizaram-se **cinco sementes aleatórias independentes** para cada cenário: `[42, 101, 202, 303, 404]`. Em cada combinação de cenário e semente, **os três modelos competidores receberam exatamente as mesmas instâncias rotuladas e não rotuladas**, permitindo isolar as variações de desempenho exclusivamente à mecânica intrínseca de cada algoritmo.
+Isso indica ausência de relação linear simples entre qualquer variável isolada e a potabilidade, sugerindo que a separação entre as classes depende de combinações não lineares no espaço dos nove atributos.
 
-### 5.4 Parametrização dos Algoritmos
-- **Baseline Supervisionado:** `LogisticRegression(max_iter=1000, solver='lbfgs')`, treinado apenas em $X_{\text{train}}[\text{labeled\_mask}]$.
-- **Self-Training:** `SelfTrainingClassifier(estimator=LogisticRegression(max_iter=1000), threshold=0.75, max_iter=10)`. Compatível com a API moderna do Scikit-learn 1.9.
-- **Label Spreading:** `LabelSpreading(kernel='knn', n_neighbors=7, alpha=0.8, max_iter=50)`.
-  *Justificativa teórica da escolha do kernel $k$-NN:* Em espaços com 9 variáveis contínuas padronizadas, matrizes RBF globais sofrem de saturação espectral decorrente da concentração de distâncias euclidianas, provocando difusão homogênea e predição exclusiva da classe majoritária. O grafo de $k$-vizinhos mais próximos ($k=7$) preserva a esparsidade e a topologia local da variedade amostral.
+## 5. Metodologia experimental
 
-Os parâmetros foram definidos antes da avaliação final e permaneceram constantes em todas as repetições. Não foi feita busca de hiperparâmetros usando o conjunto de teste.
+### 5.1 Separação treino/teste e prevenção de vazamento
 
-### 5.5 Ambiente de Execução
+As 3.276 amostras foram divididas de forma estratificada (`random_state=42`) em:
 
-O experimento foi executado com Python 3.13.14, NumPy 2.5.1, pandas 3.0.5 e scikit-learn 1.9.0. As demais dependências, com suas versões, estão registradas em `requirements.txt`.
+- **Treino (80%):** 2.620 amostras (1.598 da classe 0 e 1.022 da classe 1);
+- **Teste (20%):** 656 amostras (400 da classe 0 — 60,98% — e 256 da classe 1 — 39,02%).
 
----
+O conjunto de teste foi mantido completamente isolado: não entrou na estimação das medianas de imputação, nem nos parâmetros de padronização, nem na construção do grafo ou na seleção de pseudorrótulos.
 
-## 6. Resultados Experimentais Consolidados
+### 5.2 Pré-processamento
 
-A tabela a seguir consolida a média e o desvio-padrão das métricas primárias obtidas nas 60 execuções experimentais:
+1. **Imputação:** `SimpleImputer(strategy="median")` ajustado apenas em $X_{\text{train}}$ e aplicado em $X_{\text{train}}$ e $X_{\text{test}}$.
+2. **Padronização:** `StandardScaler()` ajustado apenas no treino imputado e aplicado em seguida ao teste, garantindo escalas comparáveis para distâncias no grafo e regularização $L_2$.
 
-| Método | Proporção de Rótulos | Macro-F1 (Média $\pm$ Desvio) | Acurácia Balanceada (Média $\pm$ Desvio) | Acurácia Convencional (Média $\pm$ Desvio) | Média de Pseudorrótulos Incorporados |
+### 5.3 Cenários semissupervisionados
+
+Sobre as 2.620 amostras de treino, foram simuladas quatro frações de dados rotulados com amostragem estratificada por classe:
+
+- **5% rotulados:** 131 rotulados (80 classe 0, 51 classe 1) e 2.489 não rotulados;
+- **10% rotulados:** 262 rotulados (160 classe 0, 102 classe 1) e 2.358 não rotulados;
+- **20% rotulados:** 524 rotulados (320 classe 0, 204 classe 1) e 2.096 não rotulados;
+- **40% rotulados:** 1.048 rotulados (639 classe 0, 409 classe 1) e 1.572 não rotulados.
+
+Os exemplos sem rótulo receberam o valor `-1`. Cada cenário foi repetido com cinco sementes (`42, 101, 202, 303, 404`), fornecendo exatamente a mesma máscara de rótulos aos três métodos em cada repetição. No total, foram executadas $4 \times 5 \times 3 = 60$ avaliações.
+
+### 5.4 Configuração dos modelos
+
+- **Baseline:** `LogisticRegression(max_iter=1000, solver="lbfgs")`, treinado apenas em `X_train[labeled_mask]`.
+- **Self-Training:** `SelfTrainingClassifier(estimator=LogisticRegression(max_iter=1000, solver="lbfgs"), threshold=0.75, max_iter=10)`.
+- **Label Spreading:** `LabelSpreading(kernel="knn", n_neighbors=7, alpha=0.8, max_iter=50)`. A opção pelo grafo $k$-NN em vez do kernel RBF padrão busca preservar vizinhanças locais esparsas em 9 dimensões contínuas, evitando que distâncias globais causem difusão excessiva da classe majoritária.
+
+Todos os hiperparâmetros foram definidos previamente e mantidos fixos nas 60 execuções, sem ajuste usando o conjunto de teste.
+
+### 5.5 Ambiente de execução
+
+Os scripts, o notebook e os testes foram executados em Python 3.9 com `numpy 2.0.2`, `pandas 2.3.3`, `scipy 1.13.1` e `scikit-learn 1.6.1`, reproduzindo exatamente os mesmos resultados obtidos anteriormente em Python 3.13 / `scikit-learn 1.9.0`. As dependências mínimas estão registradas em `requirements.txt`.
+
+## 6. Resultados experimentais
+
+A tabela abaixo resume a média e o desvio-padrão das métricas nas cinco sementes para cada método e proporção de rótulos:
+
+| Método | Rótulos | Macro-F1 | Acurácia balanceada | Acurácia | Pseudorrótulos adicionados |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Baseline (Regressão Logística)** | 5% | $0{,}4681 \pm 0{,}0315$ | $0{,}5097 \pm 0{,}0223$ | $0{,}5890 \pm 0{,}0262$ | 0,0 |
-| **Baseline (Regressão Logística)** | 10% | $0{,}4418 \pm 0{,}0433$ | $0{,}5123 \pm 0{,}0139$ | $0{,}6055 \pm 0{,}0066$ | 0,0 |
-| **Baseline (Regressão Logística)** | 20% | $0{,}4214 \pm 0{,}0267$ | $0{,}5119 \pm 0{,}0104$ | $0{,}6134 \pm 0{,}0072$ | 0,0 |
-| **Baseline (Regressão Logística)** | 40% | $0{,}4045 \pm 0{,}0251$ | $0{,}5081 \pm 0{,}0087$ | $0{,}6134 \pm 0{,}0049$ | 0,0 |
-| **Self-Training (Regressão Logística)** | 5% | $0{,}4615 \pm 0{,}0169$ | $0{,}5042 \pm 0{,}0151$ | $0{,}5826 \pm 0{,}0293$ | $2.255{,}8 \pm 64{,}4$ |
-| **Self-Training (Regressão Logística)** | 10% | $0{,}4433 \pm 0{,}0273$ | $0{,}5067 \pm 0{,}0194$ | $0{,}5976 \pm 0{,}0218$ | $2.082{,}4 \pm 75{,}3$ |
-| **Self-Training (Regressão Logística)** | 20% | $0{,}4081 \pm 0{,}0178$ | $0{,}5069 \pm 0{,}0053$ | $0{,}6107 \pm 0{,}0092$ | $1.388{,}2 \pm 817{,}7$ |
-| **Self-Training (Regressão Logística)** | 40% | $0{,}4260 \pm 0{,}0515$ | $0{,}5136 \pm 0{,}0155$ | $0{,}6128 \pm 0{,}0084$ | $221{,}2 \pm 316{,}3$ |
-| **Label Spreading ($k$-NN, $k=7$)** | 5% | $\mathbf{0{,}4833 \pm 0{,}0246}$ | $0{,}5047 \pm 0{,}0188$ | $0{,}5668 \pm 0{,}0219$ | — |
-| **Label Spreading ($k$-NN, $k=7$)** | 10% | $\mathbf{0{,}4860 \pm 0{,}0277}$ | $\mathbf{0{,}5174 \pm 0{,}0095}$ | $0{,}5893 \pm 0{,}0077$ | — |
-| **Label Spreading ($k$-NN, $k=7$)** | 20% | $\mathbf{0{,}5149 \pm 0{,}0117}$ | $\mathbf{0{,}5370 \pm 0{,}0100}$ | $0{,}6064 \pm 0{,}0112$ | — |
-| **Label Spreading ($k$-NN, $k=7$)** | 40% | $\mathbf{0{,}5092 \pm 0{,}0187}$ | $\mathbf{0{,}5372 \pm 0{,}0181}$ | $0{,}6116 \pm 0{,}0201$ | — |
+| Baseline (Regressão Logística) | 5% | $0{,}4681 \pm 0{,}0315$ | $0{,}5097 \pm 0{,}0223$ | $0{,}5890 \pm 0{,}0262$ | 0,0 |
+| Baseline (Regressão Logística) | 10% | $0{,}4418 \pm 0{,}0433$ | $0{,}5123 \pm 0{,}0139$ | $0{,}6055 \pm 0{,}0066$ | 0,0 |
+| Baseline (Regressão Logística) | 20% | $0{,}4214 \pm 0{,}0267$ | $0{,}5119 \pm 0{,}0104$ | $0{,}6134 \pm 0{,}0072$ | 0,0 |
+| Baseline (Regressão Logística) | 40% | $0{,}4045 \pm 0{,}0251$ | $0{,}5081 \pm 0{,}0087$ | $0{,}6134 \pm 0{,}0049$ | 0,0 |
+| Self-Training (Regressão Logística) | 5% | $0{,}4615 \pm 0{,}0169$ | $0{,}5042 \pm 0{,}0151$ | $0{,}5826 \pm 0{,}0293$ | $2.255{,}8 \pm 64{,}4$ |
+| Self-Training (Regressão Logística) | 10% | $0{,}4433 \pm 0{,}0273$ | $0{,}5067 \pm 0{,}0194$ | $0{,}5976 \pm 0{,}0218$ | $2.082{,}4 \pm 75{,}3$ |
+| Self-Training (Regressão Logística) | 20% | $0{,}4081 \pm 0{,}0178$ | $0{,}5069 \pm 0{,}0053$ | $0{,}6107 \pm 0{,}0092$ | $1.388{,}2 \pm 817{,}7$ |
+| Self-Training (Regressão Logística) | 40% | $0{,}4260 \pm 0{,}0515$ | $0{,}5136 \pm 0{,}0155$ | $0{,}6128 \pm 0{,}0084$ | $221{,}2 \pm 316{,}3$ |
+| Label Spreading ($k$-NN, $k=7$) | 5% | $\mathbf{0{,}4833 \pm 0{,}0246}$ | $0{,}5047 \pm 0{,}0188$ | $0{,}5668 \pm 0{,}0219$ | — |
+| Label Spreading ($k$-NN, $k=7$) | 10% | $\mathbf{0{,}4860 \pm 0{,}0277}$ | $\mathbf{0{,}5174 \pm 0{,}0095}$ | $0{,}5893 \pm 0{,}0077$ | — |
+| Label Spreading ($k$-NN, $k=7$) | 20% | $\mathbf{0{,}5149 \pm 0{,}0117}$ | $\mathbf{0{,}5370 \pm 0{,}0100}$ | $0{,}6064 \pm 0{,}0112$ | — |
+| Label Spreading ($k$-NN, $k=7$) | 40% | $\mathbf{0{,}5092 \pm 0{,}0187}$ | $\mathbf{0{,}5372 \pm 0{,}0181}$ | $0{,}6116 \pm 0{,}0201$ | — |
 
----
+### 6.1 Comparações pareadas em Macro-F1
 
-### 6.1 Comparações Pareadas em Macro-F1
+Como os três métodos compartilharam exatamente as mesmas amostras rotuladas em cada semente, foi calculada a diferença pareada de Macro-F1 em relação ao baseline. A tabela apresenta a diferença média, o intervalo de confiança t de 95% (4 graus de liberdade), o placar de vitórias e o p-valor exato bicaudal do teste de sinais:
 
-Como os métodos foram avaliados com as mesmas sementes e as mesmas amostras rotuladas em cada cenário, foi calculada a diferença pareada de Macro-F1 em relação ao baseline. A tabela mostra a diferença média e o intervalo de confiança t de 95% (cinco pares). O teste de sinais é exato e bicaudal.
-
-| Comparação | Rótulos | Diferença média | IC 95% | Vitórias contra o baseline | p (teste de sinais) |
+| Comparação | Rótulos | Diferença média | IC 95% | Vitórias vs. baseline | p (teste de sinais) |
 |---|---:|---:|---:|---:|---:|
-| Self-Training | 5% | -0,0066 | [-0,0534; 0,0403] | 2/5 | 1,0000 |
-| Label Spreading | 5% | 0,0152 | [-0,0385; 0,0689] | 3/5 | 1,0000 |
-| Self-Training | 10% | 0,0015 | [-0,0477; 0,0506] | 2/5 | 1,0000 |
-| Label Spreading | 10% | 0,0441 | [-0,0384; 0,1267] | 3/5 | 1,0000 |
-| Self-Training | 20% | -0,0133 | [-0,0643; 0,0378] | 2/5 | 1,0000 |
-| Label Spreading | 20% | 0,0935 | [0,0566; 0,1304] | 5/5 | 0,0625 |
-| Self-Training | 40% | 0,0215 | [-0,0167; 0,0597] | 2/5 e 3 empates | 0,5000 |
-| Label Spreading | 40% | 0,1047 | [0,0663; 0,1430] | 5/5 | 0,0625 |
+| Self-Training vs. Baseline | 5% | -0,0066 | [-0,0534; 0,0403] | 2/5 | 1,0000 |
+| Label Spreading vs. Baseline | 5% | 0,0152 | [-0,0385; 0,0690] | 3/5 | 1,0000 |
+| Self-Training vs. Baseline | 10% | 0,0015 | [-0,0477; 0,0506] | 2/5 | 1,0000 |
+| Label Spreading vs. Baseline | 10% | 0,0441 | [-0,0384; 0,1267] | 3/5 | 1,0000 |
+| Self-Training vs. Baseline | 20% | -0,0133 | [-0,0643; 0,0378] | 2/5 | 1,0000 |
+| Label Spreading vs. Baseline | 20% | 0,0935 | [0,0566; 0,1304] | 5/5 | 0,0625 |
+| Self-Training vs. Baseline | 40% | 0,0215 | [-0,0167; 0,0597] | 2/5 (3 empates) | 0,5000 |
+| Label Spreading vs. Baseline | 40% | 0,1047 | [0,0663; 0,1430] | 5/5 | 0,0625 |
 
-O Label Spreading venceu o baseline nas cinco repetições de 20% e 40% de rótulos, e os intervalos de confiança nesses casos não incluem zero. Contudo, com apenas cinco pares, o menor valor possível no teste de sinais bicaudal é 0,0625. Portanto, os resultados indicam vantagem prática, mas não permitem afirmar significância estatística a 5%.
+O Label Spreading superou o baseline nas cinco repetições dos cenários de 20% e 40%, com intervalos de confiança inteiramente acima de zero. No entanto, com cinco pares, o menor p-valor possível no teste de sinais bicaudal é $2 \times 0{,}5^5 = 0{,}0625$. Assim, os resultados apontam uma vantagem prática consistente nesses dois cenários, mas não permitem declarar significância estatística ao nível de 5%. No caso do Self-Training a 40%, houve três empates exatos (sementes 101, 303 e 404) porque nenhum exemplo não rotulado atingiu o limiar de 0,75, deixando o modelo idêntico ao baseline.
 
----
+## 7. Análise visual dos resultados
 
-## 7. Análise Visual e Comportamento dos Métricas
+### 7.1 Evolução do Macro-F1
 
-### 7.1 Evolução do Macro-F1 Score
-O gráfico abaixo evidencia a trajetória divergente dos métodos conforme a fração de dados rotulados é expandida:
+![Macro-F1 por proporção de dados rotulados](figures/experiment_macro_f1_vs_labeled_ratio.png)
 
-![Evolução do Macro-F1](figures/experiment_macro_f1_vs_labeled_ratio.png)
+O gráfico mostra dois comportamentos opostos conforme aumenta a fração de rótulos:
 
-1. O **Label Spreading** mantém liderança expressiva em todos os níveis, apresentando curva ascendente entre 5% ($0{,}4833$) e 20% ($0{,}5149$). Notavelmente, no cenário de 20%, o Label Spreading exibe a maior precisão e o menor desvio-padrão ($\pm 0{,}0117$) de todo o estudo.
-2. Em contrapartida, o **Baseline** e o **Self-Training** apresentam tendência de **decaimento do Macro-F1** à medida que mais exemplos rotulados são introduzidos (caindo de $\approx 0{,}468$ para $\approx 0{,}405$).
+- O **Label Spreading** cresce de $0{,}4833$ (5%) até $0{,}5149$ (20%) e se mantém próximo em 40% ($0{,}5092$). Em 20%, além da maior média, apresentou o menor desvio-padrão do experimento ($\pm 0{,}0117$).
+- O **Baseline** cai continuamente de $0{,}4681$ (5%) para $0{,}4045$ (40%). O **Self-Training** acompanha essa queda até 20% ($0{,}4081$) e sobe ligeiramente em 40% ($0{,}4260$), porém com alta dispersão entre sementes ($\pm 0{,}0515$).
 
-### 7.2 Evolução da Acurácia Balanceada
-A acurácia balanceada (média aritmética da revocação em cada classe) desacopla os efeitos do desbalanceamento amostral:
+### 7.2 Evolução da acurácia balanceada
 
-![Evolução da Acurácia Balanceada](figures/experiment_balanced_accuracy_vs_labeled_ratio.png)
+![Acurácia balanceada por proporção de dados rotulados](figures/experiment_balanced_accuracy_vs_labeled_ratio.png)
 
-- Nos regimes com 20% e 40% de dados rotulados, o **Label Spreading atinge $0{,}5370$ e $0{,}5372$**, acima do Baseline ($0{,}5119$ e $0{,}5081$) e do Self-Training ($0{,}5069$ e $0{,}5136$). A análise pareada de Macro-F1 sustenta uma vantagem prática nesses cenários, mas a amostra de cinco repetições é pequena para confirmar significância a 5%.
-- Os modelos lineares estagnam na vizinhança de $0{,}51$, incapazes de romper a barreira do classificador aleatório estratificado.
+Em 5%, todos os métodos ficam próximos de $0{,}505$–$0{,}510$. A partir de 10%, o Label Spreading se distancia dos modelos lineares, atingindo $0{,}5370$ em 20% e $0{,}5372$ em 40%. Já o Baseline e o Self-Training permanecem estacionados em torno de $0{,}51$, próximos do desempenho esperado de um classificador aleatório.
 
-### 7.3 Diagnóstico por Matrizes de Confusão (Cenários 5% e 40%)
+### 7.3 Matrizes de confusão nos extremos (5% e 40%)
 
-#### Cenário com 5% de Rótulos (Semente 42)
-![Matrizes de Confusão - 5%](figures/confusion_matrices_5_percent.png)
+#### Cenário com 5% de rótulos (semente 42)
 
-No cenário de 5% ($131$ rótulos disponíveis no treino):
-- **Baseline:** Identificou $34$ verdadeiros positivos de potabilidade (classe 1) e $362$ de classe 0, errando $222$ amostras potáveis (revocação na classe 1 = $13{,}3\%$).
-- **Self-Training:** Comportou-se de forma quase indistinguível ($30$ verdadeiros positivos e $226$ falsos negativos).
-- **Label Spreading:** Recuperou **$46$ instâncias potáveis** (aumento de $+35\%$ na detecção de água potável em relação ao baseline), exibindo melhor equilíbrio na fronteira de decisão.
+![Matrizes de confusão - 5%](figures/confusion_matrices_5_percent.png)
 
-#### Cenário com 40% de Rótulos (Semente 42)
-![Matrizes de Confusão - 40%](figures/confusion_matrices_40_percent.png)
+Com 131 exemplos rotulados no treino:
 
-No cenário de 40% ($1.048$ rótulos disponíveis no treino):
-- **Baseline (Regressão Logística):** Sofreu quase colapso total: previu classe 1 apenas 19 vezes no teste, obtendo meros **$10$ verdadeiros positivos** e **$246$ falsos negativos** (revocação na classe 1 desabou para irrisórios **$3{,}9\%$**).
-- **Self-Training:** Identificou $38$ verdadeiros positivos, mostrando que a adição de pseudorrótulos manteve alguma sensibilidade marginal em relação ao colapso do baseline na semente 42, embora em outras sementes (como na 101) ambos tenham colapsado para 0 predições na classe 1.
-- **Label Spreading:** Manteve **$44$ verdadeiros positivos**, preservando uma taxa de revocação substancialmente superior.
+- **Baseline:** 34 verdadeiros positivos na classe 1 (revocação de 13,3%) e 222 falsos negativos.
+- **Self-Training:** resultado muito próximo ao baseline, com 30 verdadeiros positivos e 226 falsos negativos.
+- **Label Spreading:** 46 verdadeiros positivos na classe 1 (revocação de 18,0%), com maior número de falsos positivos (63), porém melhor equilíbrio entre as classes.
 
-### 7.4 Dinâmica de Incorporação de Pseudorrótulos no Self-Training
-O acompanhamento do volume médio de pseudorrótulos aceitos pelo Self-Training ilustra a mecânica interna do algoritmo:
+#### Cenário com 40% de rótulos (semente 42)
 
-![Evolução de Pseudorrótulos](figures/pseudolabels_added_evolution.png)
+![Matrizes de confusão - 40%](figures/confusion_matrices_40_percent.png)
 
-- **A 5% de rótulos:** O modelo incorporou em média **$2.255{,}8$ pseudorrótulos** (mais de $90\%$ do conjunto não rotulado disponível!). Por estar treinado em uma amostra diminuta e desbalanceada, o classificador produziu probabilidades polarizadas em favor da classe 0, incorporando maciçamente instâncias com rótulos presumidos incorretos.
-- **A 40% de rótulos:** À medida que mais dados de treino reais estabilizaram a função logística, a margem de separação média estreitou-se e apenas **$221{,}2$ instâncias** superaram o corte de confiança $\tau \ge 0{,}75$.
+Com 1.048 exemplos rotulados no treino:
 
----
+- **Baseline:** previu a classe 1 apenas 19 vezes entre as 656 amostras de teste, acertando 10 (revocação de 3,9% na classe potável). Na semente 101, o colapso foi total: 0 previsões para a classe 1.
+- **Self-Training:** manteve 38 verdadeiros positivos na semente 42, mas nas sementes 101, 303 e 404 não incorporou pseudorrótulos e repetiu exatamente as previsões do baseline (incluindo o colapso total na semente 101).
+- **Label Spreading:** identificou 44 verdadeiros positivos na semente 42 (e entre 44 e 55 verdadeiros positivos ao longo das cinco sementes em 40%), evitando o colapso para a classe majoritária.
 
-## 8. Discussão Crítica e Comparativa
+### 7.4 Volume de pseudorrótulos no Self-Training
 
-### 8.1 Por que o Label Spreading foi Superior?
-O sucesso do Label Spreading sobre os métodos logísticos decorre de sua **natureza não paramétrica baseada na variedade do grafo**:
-1. **Preservação de Vizinhança Não-Linear:** Ao construir a matriz de afinidade baseada em $k$-NN ($k=7$), o algoritmo conecta amostras com perfis físico-químicos semelhantes através de distâncias locais no espaço euclidiano, contornando a ausência de correlação linear global observada na EDA.
-2. **Amortecimento Laplaciano:** O fator de relaxamento $\alpha = 0{,}8$ permite que instâncias não rotuladas próximas a aglomerados de água potável transmitam seu sinal harmônico através das arestas do grafo sem a rigidez de um hiperplano linear.
+![Pseudorrótulos incorporados no Self-Training](figures/pseudolabels_added_evolution.png)
 
-### 8.2 O "Paradoxo da Acurácia" e a Degradação do Baseline Linear
-O fenômeno mais intrigante observado foi o decaimento sistemático do Macro-F1 do baseline conforme mais rótulos foram fornecidos:
-- Com poucos dados rotulados (5%), a fronteira logística possui alta variância e cruza regiões onde ambas as classes são preditas, concedendo alguma revocação à classe minoritária.
-- Com abundância relativa de rótulos (40%), o otimizador L-BFGS descobre que, dada a sobreposição intrínseca das nuvens de pontos e a ausência de separabilidade linear, a estratégia que minimiza a perda logística global e maximiza a acurácia é empurrar o limiar de decisão de modo a classificar praticamente tudo como classe 0.
-- A acurácia sobe para $61{,}34\%$ (exatamente a fração da classe majoritária), enquanto a revocação da classe potável converge para zero, derrubando o Macro-F1 para $0{,}4045$.
-- Este resultado comprova empiricamente a diretriz do trabalho: **avaliar modelos semissupervisionados por acurácia convencional é metodologicamente falho**.
+- Em **5% de rótulos**, o Self-Training incorporou em média **2.255,8** exemplos não rotulados (90,6% dos 2.489 disponíveis). Com poucas amostras rotuladas, a regressão logística produziu probabilidades extremas e aceitou quase toda a base não rotulada ao longo das 10 iterações.
+- Em **20%**, a dispersão aumentou bastante ($1.388{,}2 \pm 817{,}7$), variando de apenas 1 pseudorrótulo (semente 303) a 2.002 (semente 202).
+- Em **40%**, com estimativas de probabilidade mais conservadoras, a média caiu para **221,2** ($\pm 316{,}3$), com zero pseudorrótulos adicionados em três das cinco sementes.
 
-### 8.3 Insucesso do Self-Training e Propagação de Erro (*Confirmation Bias*)
-O Self-Training fracassou em superar o baseline de forma estatisticamente significativa:
-- O classificador-base linear possui calibração probabilística insuficiente neste dataset. Quando atribui probabilidade $> 0{,}75$ a um exemplo não rotulado, essa confiança decorre da distância ao hiperplano em regiões esparsas, e não de uma densidade real de água potável.
-- A auto-rotulação maciça observada a 5% ($2.255$ exemplos) operou como uma "câmara de eco", cristalizando o viés majoritário e deteriorando o aprendizado subsequente.
+## 8. Discussão
 
----
+### 8.1 Por que o Label Spreading teve melhor desempenho
 
-## 9. Limitações do Estudo
-1. **Representação em Grafo em Grande Escala:** O cálculo da matriz de afinidade no Label Spreading possui complexidade quadrática em memória $\mathcal{O}(N^2)$ e cúbica em tempo na inversão direta $\mathcal{O}(N^3)$, o que foi plenamente tratável para $N = 2.620$, mas exigiria aproximações esparsas (como *Anchor Graph Regularization*) para centenas de milhares de amostras.
-2. **Espaço de Atributos Não-Linear:** A ausência de relações lineares entre os parâmetros físico-químicos e a potabilidade penalizou desproporcionalmente o Baseline e o Self-Training, limitando o potencial do estimador logístico.
-3. **Imputação Univariada:** A imputação pela mediana, embora segura e livre de vazamento, ignora correlações multivariadas que poderiam ser capturadas por imputadores baseados em cadeias de equações (MICE / IterativeImputer).
+A matriz de correlação indicou que os atributos físico-químicos não apresentam separação linear clara em relação à potabilidade. Por construir um grafo $k$-NN local ($k=7$), o Label Spreading consegue explorar vizinhanças não lineares no espaço padronizado $\mathbb{R}^9$. Além disso, o parâmetro $\alpha = 0{,}8$ suaviza os rótulos no grafo sem impor uma fronteira global linear, permitindo preservar regiões locais associadas à classe minoritária.
 
----
+### 8.2 Queda do Macro-F1 no baseline com mais rótulos
 
-## 10. Conclusão e Resposta à Pergunta de Pesquisa
+Um ponto importante do experimento foi a queda do Macro-F1 da Regressão Logística à medida que mais rótulos foram fornecidos (de $0{,}4681$ em 5% para $0{,}4045$ em 40%), enquanto sua acurácia subiu de $58{,}90\%$ para $61{,}34\%$.
 
-Respondendo diretamente à questão central formulada:
-> **"Como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?"**
+Com poucos rótulos (5%), a variância dos coeficientes estimados faz o hiperplano cortar regiões onde parte das amostras é classificada como potável. Quando o volume de treino aumenta (40%), o ajuste da entropia cruzada sob forte sobreposição das classes aproxima as probabilidades estimadas da proporção *a priori* (~61% classe 0), deslocando quase todas as previsões para a classe majoritária. A acurácia acompanha a proporção da classe 0, mas a revocação da classe 1 cai drasticamente. Esse comportamento reforça por que a acurácia simples mascara a perda de qualidade do classificador.
 
-1. **Para o Label Spreading (Baseado em Grafos):**
-   O acréscimo de exemplos rotulados exerceu uma **influência altamente positiva e consistente**. O Macro-F1 evoluiu de $0{,}4833$ (com 5% de rótulos) para um pico de **$0{,}5149$ (com 20% de rótulos)**, com a Acurácia Balanceada atingindo **$0{,}5372$ (a 40%)**. Paralelamente, a variabilidade entre repetições com sementes diferentes caiu para menos da metade ($\pm 0{,}0117$), comprovando que uma maior densidade de nós rotulados ancora eficientemente a propagação no grafo laplaciano.
-2. **Para o Self-Training e Baseline Supervisionado (Baseados em Regressão Logística):**
-   O acréscimo de rótulos **não trouxe benefícios de generalização equilibrada**. Pelo contrário, à medida que a amostragem rotulada cresceu, os modelos convergiram para o colapso na classe majoritária, diminuindo o Macro-F1 de $0{,}4681$ para $0{,}4045$. No regime de escassez extrema (5%), o Self-Training foi vitimado por *confirmation bias*, absorvendo mais de $2.200$ pseudorrótulos enviesados.
-3. **Conclusão Aplicada:**
-   Em problemas de monitoramento de qualidade da água onde os atributos físico-químicos mantêm relações complexas e não-lineares com a potabilidade, o **Label Spreading ($k$-NN)** é a técnica recomendada para alavancar dados não rotulados, proporcionando detecção superior de águas potáveis em comparação com abordagens supervisionadas ou indutivas lineares.
+### 8.3 Limitações observadas no Self-Training
 
----
+O Self-Training depende diretamente da qualidade e da calibração do classificador-base. Como a Regressão Logística já apresentava baixa capacidade de separação linear e viés para a classe 0, aceitar mais de 2.000 pseudorrótulos nos cenários de 5% e 10% apenas reforçou previsões enviesadas (*confirmation bias*). Em 40%, quando o modelo base ficou mais conservador, o limiar fixo de 0,75 passou a rejeitar quase todos os exemplos não rotulados, tornando o método equivalente ao baseline na maioria das sementes.
 
-## 11. Referências Bibliográficas
+## 9. Limitações do estudo
 
-1. **Chapelle, O., Schölkopf, B., & Zien, A. (Eds.). (2006).** *Semi-Supervised Learning*. Cambridge: MIT Press.
-2. **Zhou, D., Bousquet, O., Lal, T. N., Weston, J., & Schölkopf, B. (2004).** Learning with local and global consistency. *Advances in Neural Information Processing Systems (NeurIPS)*, 16, 321–328.
-3. **Zhu, X., & Ghahramani, Z. (2002).** Learning from labeled and unlabeled data with label propagation. *Technical Report CMU-CALD-02-107*, Carnegie Mellon University.
-4. **Triguero, I., García, S., & Herrera, F. (2015).** Self-labeled techniques for semi-supervised learning: taxonomy, software and empirical study. *Knowledge and Information Systems*, 42(2), 245–284.
-5. **Yarowsky, D. (1995).** Unsupervised word sense disambiguation rivaling supervised methods. *Proceedings of the 33rd Annual Meeting of the Association for Computational Linguistics (ACL)*, 189–196.
-6. **Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., et al. (2011).** Scikit-learn: Machine Learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
-7. **World Health Organization (WHO). (2017).** *Guidelines for drinking-water quality: fourth edition incorporating the first addendum*. Geneva: World Health Organization.
-8. **Kadiwal, A. (2021).** *Water Potability Dataset: Air & Water Quality Analysis*. Kaggle Dataset. Disponível em: <https://www.kaggle.com/datasets/adityakadiwal/water-potability>.
+1. **Escalabilidade do Label Spreading:** a construção do grafo e a propagação envolvem estruturas que crescem rapidamente com o número de amostras. Para $N = 2.620$ o custo foi baixo, mas bases muito maiores exigiriam aproximações esparsas ou métodos baseados em âncoras.
+2. **Escolha do classificador-base linear:** usar Regressão Logística permitiu uma comparação controlada entre Baseline e Self-Training, mas penalizou ambos pela natureza não linear do problema. Avaliar o Self-Training com um estimador não linear (como Random Forest ou MLP) ou com balanceamento de classes (`class_weight="balanced"`) seria uma extensão natural.
+3. **Imputação univariada e número de sementes:** a mediana é simples e segura contra vazamento, mas desconsidera relações entre atributos que poderiam ser exploradas por imputação multivariada (como `IterativeImputer`). Além disso, aumentar o número de repetições (por exemplo, para 10 ou 20 sementes) aumentaria o poder estatístico das comparações pareadas.
+
+## 10. Conclusão
+
+Retomando a pergunta de pesquisa — *como a quantidade de exemplos rotulados influencia o desempenho de diferentes técnicas semissupervisionadas na classificação da potabilidade da água?* — os experimentos permitem concluir:
+
+1. **Label Spreading:** o aumento de exemplos rotulados teve efeito positivo entre 5% e 20%, elevando o Macro-F1 médio de $0{,}4833$ para $0{,}5149$ e a acurácia balanceada de $0{,}5047$ para $0{,}5370$, com estabilidade em 40% ($0{,}5092$ e $0{,}5372$). Em 20% e 40%, venceu o baseline nas cinco repetições, indicando vantagem prática consistente, ainda que o número reduzido de sementes limite o teste de sinais a $p = 0{,}0625$.
+2. **Baseline e Self-Training (Regressão Logística):** fornecer mais rótulos não melhorou o equilíbrio entre classes; pelo contrário, aumentou a tendência de prever quase exclusivamente a classe majoritária, reduzindo o Macro-F1 do baseline de $0{,}4681$ para $0{,}4045$. Com poucos rótulos (5% e 10%), o Self-Training absorveu mais de 2.000 pseudorrótulos sem melhorar o desempenho.
+3. **Síntese prática:** para o dataset *Water Potability*, caracterizado por sobreposição elevada e ausência de correlações lineares simples, o método baseado em grafos (**Label Spreading** com $k$-NN) aproveitou melhor os dados não rotulados do que o *wrapper* linear (**Self-Training**), especialmente a partir de 20% de exemplos rotulados.
+
+## 11. Referências
+
+1. Chapelle, O., Schölkopf, B., & Zien, A. (Eds.). (2006). *Semi-Supervised Learning*. Cambridge: MIT Press.
+2. Zhou, D., Bousquet, O., Lal, T. N., Weston, J., & Schölkopf, B. (2004). Learning with local and global consistency. *Advances in Neural Information Processing Systems (NeurIPS)*, 16, 321–328.
+3. Zhu, X., & Ghahramani, Z. (2002). Learning from labeled and unlabeled data with label propagation. *Technical Report CMU-CALD-02-107*, Carnegie Mellon University.
+4. Triguero, I., García, S., & Herrera, F. (2015). Self-labeled techniques for semi-supervised learning: taxonomy, software and empirical study. *Knowledge and Information Systems*, 42(2), 245–284.
+5. Yarowsky, D. (1995). Unsupervised word sense disambiguation rivaling supervised methods. *Proceedings of the 33rd Annual Meeting of the Association for Computational Linguistics (ACL)*, 189–196.
+6. Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., et al. (2011). Scikit-learn: Machine Learning in Python. *Journal of Machine Learning Research*, 12, 2825–2830.
+7. World Health Organization (WHO). (2017). *Guidelines for drinking-water quality: fourth edition incorporating the first addendum*. Geneva: World Health Organization.
+8. Kadiwal, A. (2021). *Water Potability Dataset: Air & Water Quality Analysis*. Kaggle. Disponível em: https://www.kaggle.com/datasets/adityakadiwal/water-potability.
