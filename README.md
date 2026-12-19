@@ -1,11 +1,19 @@
 # Aprendizado semissupervisionado na classificação da potabilidade da água
 
-**Disciplina:** Mineração de Dados — UNESP (Mestrado)  
-**Atividade:** Atividade 2 — Aprendizado Semissupervisionado  
-**Autores:** Eduardo Lázaro e Bruno Pavan  
-**Professora:** Veronica
+Comparação entre **Self-Training**, **Label Spreading** e um baseline supervisionado de **Regressão Logística** para prever a potabilidade da água quando apenas uma fração dos exemplos tem rótulo.
 
-Este repositório reúne o código, os resultados, o notebook e o relatório técnico do experimento que compara **Self-Training** e **Label Spreading** com um baseline supervisionado de **Regressão Logística** na classificação da potabilidade da água (dataset *Water Potability*).
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-semi--supervised-F7931E?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![Testes](https://img.shields.io/badge/testes-unittest-blue)](tests/)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
+> Contexto: Atividade 2 (Aprendizado Semissupervisionado) da disciplina de Mineração de Dados do mestrado na UNESP, desenvolvida em novembro de 2026 por Eduardo Lázaro e Bruno Pavan.
+
+## Sobre
+
+Rotular amostras de água exige análise laboratorial, então é comum ter muitos registros sem rótulo. O projeto mede quanto métodos semissupervisionados conseguem aproveitar esses registros no dataset *Water Potability* (3.276 amostras, 9 atributos físico-químicos), variando a fração rotulada do treino entre 5% e 40%.
+
+O pipeline é reprodutível: partição estratificada fixa, pré-processamento ajustado só no treino, cinco sementes por cenário e as mesmas partições rotuladas para os três métodos. Testes automatizados verificam a integridade dos dados, a ausência de vazamento do conjunto de teste e as comparações estatísticas pareadas.
 
 ## Pergunta de pesquisa
 
@@ -33,7 +41,27 @@ Este repositório reúne o código, os resultados, o notebook e o relatório té
 | Label Spreading (k-NN, k=7) | 20% | **0,5149 ± 0,0117** | **0,5370 ± 0,0100** | 0,6064 ± 0,0112 |
 | Label Spreading (k-NN, k=7) | 40% | **0,5092 ± 0,0187** | **0,5372 ± 0,0181** | 0,6116 ± 0,0201 |
 
+![Macro-F1 por proporção de rótulos](figures/experiment_macro_f1_vs_labeled_ratio.png)
+
+| Acurácia balanceada | Pseudorrótulos adicionados pelo Self-Training |
+|---|---|
+| ![Acurácia balanceada](figures/experiment_balanced_accuracy_vs_labeled_ratio.png) | ![Pseudorrótulos](figures/pseudolabels_added_evolution.png) |
+
+![Matrizes de confusão com 5% de rótulos](figures/confusion_matrices_5_percent.png)
+
 As tabelas completas estão em [results/experimental_summary_metrics.csv](results/experimental_summary_metrics.csv), [results/experimental_runs_detailed.csv](results/experimental_runs_detailed.csv) e [results/paired_macro_f1_comparisons.csv](results/paired_macro_f1_comparisons.csv).
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python 3.9+ |
+| Dados | pandas, NumPy |
+| Modelos | scikit-learn (`LogisticRegression`, `SelfTrainingClassifier`, `LabelSpreading`) |
+| Estatística | SciPy (IC t 95%, teste de sinais exato) |
+| Gráficos | Matplotlib, Seaborn |
+| Relatório | Jupyter/nbconvert, ReportLab (PDF) |
+| Testes | unittest |
 
 ## Estrutura do repositório
 
@@ -65,11 +93,13 @@ relatorio_tecnico.pdf                        Versão resumida em PDF
 requirements.txt                             Dependências do projeto
 ```
 
-## Como reproduzir
+## Como executar
 
 Crie um ambiente virtual com Python 3.9+ e instale as dependências:
 
 ```bash
+git clone https://github.com/EduardoLazaroo/water-quality-semi-supervised.git
+cd water-quality-semi-supervised
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -86,6 +116,8 @@ Executar o experimento completo (60 rodadas, atualização dos CSVs em `results/
 ```bash
 python run_experiments.py
 ```
+
+Os 5 testes e o experimento completo rodam em poucos segundos (cerca de 6 s em um notebook com CPU comum).
 
 Reexecutar o notebook:
 
@@ -107,3 +139,12 @@ python generate_pdf_report.py
 - Cinco sementes por cenário (`42, 101, 202, 303, 404`), totalizando 60 execuções.
 - Em cada cenário e semente, os três métodos recebem exatamente a mesma partição de exemplos rotulados e não rotulados.
 - O conjunto de teste permanece isolado durante todo o pré-processamento, treinamento, propagação de rótulos e escolha de pseudorrótulos.
+
+## Autores
+
+**Eduardo Lázaro** — [GitHub](https://github.com/EduardoLazaroo) · [LinkedIn](https://www.linkedin.com/in/eduardo-lazaroo/)  
+**Bruno Pavan** — coautor do trabalho
+
+## Licença
+
+Código distribuído sob a licença MIT. Veja [LICENSE](LICENSE). O dataset *Water Potability* é público (Kaggle) e mantém a licença original.
